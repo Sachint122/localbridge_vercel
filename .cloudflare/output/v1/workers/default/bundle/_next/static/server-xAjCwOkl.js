@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-XKyaHtl9.js";import{t}from"./framework~index~layout~page-ToP9XLRV.js";import"./rsc-DvSvnPBa.js";var n=e(t(),1);function r(e,t,r){return n.registerClientReference(e,t,r)}export{r as t};

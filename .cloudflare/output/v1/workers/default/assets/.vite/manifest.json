@@ -1,0 +1,79 @@
+{
+  "_B0PXqnjO.js": {
+    "file": "_next/static/chunks/B0PXqnjO.js",
+    "name": "framework",
+    "imports": [
+      "_CcyWYbDU.js"
+    ]
+  },
+  "_C55lEi4y.js": {
+    "file": "_next/static/chunks/C55lEi4y.js",
+    "name": "vinext",
+    "imports": [
+      "_CcyWYbDU.js",
+      "_B0PXqnjO.js"
+    ],
+    "dynamicImports": [
+      "_C55lEi4y.js"
+    ]
+  },
+  "_CcyWYbDU.js": {
+    "file": "_next/static/chunks/CcyWYbDU.js",
+    "name": "rolldown-runtime"
+  },
+  "virtual:vinext-app-browser-entry": {
+    "file": "_next/static/chunks/BnSJBdP-.js",
+    "name": "index",
+    "src": "virtual:vinext-app-browser-entry",
+    "isEntry": true,
+    "imports": [
+      "_CcyWYbDU.js",
+      "_B0PXqnjO.js",
+      "_C55lEi4y.js"
+    ],
+    "dynamicImports": [
+      "virtual:vinext-app-route-manifest"
+    ]
+  },
+  "virtual:vinext-app-route-manifest": {
+    "file": "_next/static/chunks/Be4F4xgL.js",
+    "name": "_virtual_vinext-app-route-manifest",
+    "src": "virtual:vinext-app-route-manifest",
+    "isDynamicEntry": true
+  },
+  "virtual:vinext-client-reference-chunks": {
+    "file": "_next/static/chunks/Dshi6INq.js",
+    "name": "_virtual_vinext-client-reference-chunks",
+    "src": "virtual:vinext-client-reference-chunks",
+    "isEntry": true,
+    "imports": [
+      "_C55lEi4y.js"
+    ],
+    "dynamicImports": [
+      "virtual:vinext-client-reference-module/15c18cfaeeff/layout-segment-context",
+      "virtual:vinext-client-reference-module/6efdf509a785/page"
+    ]
+  },
+  "virtual:vinext-client-reference-module/15c18cfaeeff/layout-segment-context": {
+    "file": "_next/static/chunks/CiKXfRj3.js",
+    "name": "layout-segment-context",
+    "src": "virtual:vinext-client-reference-module/15c18cfaeeff/layout-segment-context",
+    "isDynamicEntry": true,
+    "imports": [
+      "_CcyWYbDU.js",
+      "_C55lEi4y.js",
+      "_B0PXqnjO.js"
+    ]
+  },
+  "virtual:vinext-client-reference-module/6efdf509a785/page": {
+    "file": "_next/static/chunks/Bj20Hlhr.js",
+    "name": "page",
+    "src": "virtual:vinext-client-reference-module/6efdf509a785/page",
+    "isDynamicEntry": true,
+    "imports": [
+      "_CcyWYbDU.js",
+      "_C55lEi4y.js",
+      "_B0PXqnjO.js"
+    ]
+  }
+}

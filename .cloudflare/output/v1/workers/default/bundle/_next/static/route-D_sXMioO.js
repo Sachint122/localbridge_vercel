@@ -1,0 +1,1 @@
+function e(){return Response.json({message:`Hello from vinext on Cloudflare Workers`})}export{e as GET};

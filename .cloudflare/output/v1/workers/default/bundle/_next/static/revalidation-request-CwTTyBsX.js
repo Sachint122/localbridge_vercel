@@ -1,0 +1,1 @@
+function e(){return`146476648bc2a64560a94fb609bd8eb3c490293dda8d156c8fb6b59f141b449f`}function t(e,t){if(e.length!==t.length)return!1;let n=0;for(let r=0;r<e.length;r++)n|=e.charCodeAt(r)^t.charCodeAt(r);return n===0}function n(n){return typeof n!=`string`||n.length===0?!1:t(n,e())}function r(e){return typeof e==`string`&&n(e)}export{t as n,r as t};
