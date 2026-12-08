@@ -1,6 +1,26 @@
 # LocalBridge MCP Gateway
 
-A multi-user Next.js MCP gateway for Vercel. Every account owns its upstream MCP endpoint, personal MCP JWT, discovered tools, and transport sessions.
+A multi-user Next.js MCP gateway deployed on Vercel. Every account owns its upstream MCP endpoint, personal MCP JWT, discovered tool count, and transport sessions.
+
+## Production deployment
+
+- **Live production URL:** https://localbridgevercel.vercel.app
+- **Latest deployment URL:** https://localbridgevercel-am0f8mgxp-sachin-tiwaris-projects-48ac4128.vercel.app
+- **Vercel project:** `localbridge_vercel`
+- **Latest deployment status:** Ready (Production)
+- **Deployment ID:** `dpl_FRSdvQ8AvuStnY7sdYUxeeoT4mnV`
+
+Use the stable production URL for normal access and MCP client configuration. The deployment-specific URL identifies this exact release; Vercel also assigns the stable project alias to the latest production deployment.
+
+### Vercel environment setup
+
+In **Vercel Dashboard → localbridge_vercel → Settings → Environment Variables**, add:
+
+- `MONGODB_URI` — MongoDB Atlas connection string.
+- `JWT_SECRET` — random signing secret of at least 32 characters.
+
+Set both for the **Production** environment (and Preview/Development too if those environments will be used), then redeploy after changing environment variables. Do not put secrets in README, source control, or screenshots.
+
 
 ## Environment variables
 
@@ -40,18 +60,31 @@ Never commit `.env` or share its values.
 - MCP configuration, discovered tools, token version, and transport sessions are namespaced by user ID.
 - The MCP relay verifies the token subject before loading that user's endpoint.
 
-## MCP connection
+## How LocalBridge works
 
-1. Register or sign in.
-2. Configure your public HTTPS Streamable HTTP MCP endpoint.
-3. Select **Save & discover tools**.
-4. Generate your personal MCP JWT and copy the URL:
+LocalBridge acts as a secured gateway between an MCP client (for example, ChatGPT or another MCP-compatible client) and the remote MCP server you configure.
+
+1. **Account isolation:** Register or sign in. The app creates a private workspace for your account; user data is stored under that user's ID.
+2. **Configure upstream:** Paste the remote server's public HTTPS Streamable HTTP MCP endpoint and its optional access token, then select **Save & discover tools**.
+3. **Connection and discovery:** The backend validates the endpoint, performs the MCP `initialize` handshake, sends `notifications/initialized`, and calls `tools/list`. The dashboard displays only the total number of available tools; individual tool names and descriptions are not shown in the UI or status response.
+4. **Create your client credential:** Generate a personal MCP JWT. It is scoped to your account and expires after 7 days.
+5. **Connect your MCP client:** Copy the personal MCP URL below into the client's remote MCP server configuration.
+6. **Relay requests:** When the client calls the gateway's `/mcp` endpoint, LocalBridge validates the JWT, loads that user's saved upstream endpoint, and forwards the MCP request. Session data is isolated per user.
+7. **Manage access:** Regenerate or revoke the personal token from the dashboard. Regeneration/revocation invalidates the previous token.
+
+### MCP connection
+
+1. Open https://localbridgevercel.vercel.app and register or sign in.
+2. Configure your public HTTPS Streamable HTTP MCP endpoint and connect.
+3. Generate your personal MCP JWT and copy the URL:
 
 ```text
-https://YOUR-VERCEL-DOMAIN/mcp?access_token=<PERSONAL_JWT>
+https://localbridgevercel.vercel.app/mcp?access_token=<PERSONAL_JWT>
 ```
 
-The personal MCP JWT expires in 7 days. Generate a new one after expiry and update the MCP client URL.
+Replace `<PERSONAL_JWT>` with the token generated in your dashboard. Treat this URL like a password: anyone who has it can access your gateway within the token's validity. Do not commit it, paste it into public issues, or share it in screenshots.
+
+The personal MCP JWT expires in 7 days. Generate a new one after expiry and update the MCP client URL. You can revoke or regenerate it from the dashboard at any time.
 
 ## Local development
 
