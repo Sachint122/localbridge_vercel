@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 
 type Status = { authenticated?: boolean; email?: string; configured: boolean; connected?: boolean; mcpTokenConfigured?: boolean; endpoint?: string; endpointHost?: string; toolCount?: number; error?: string };
+type CheckState = "checking" | "operational" | "issue" | "unavailable" | "offline";
+type SystemCheck = { network: CheckState; app: CheckState; vercel: CheckState; detail?: string; checkedAt?: string };
 
 export default function Home() {
   const [url, setUrl] = useState("");
@@ -17,10 +19,60 @@ export default function Home() {
   const [task, setTask] = useState("");
   const [messageKind, setMessageKind] = useState<"info" | "success" | "error" | "warning">("info");
   const [status, setStatus] = useState<Status>({ configured: false });
+  const [systemCheck, setSystemCheck] = useState<SystemCheck>({ network: "checking", app: "checking", vercel: "checking" });
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("Welcome to LocalBridge.");
   function notify(text: string, kind: "info" | "success" | "error" | "warning" = "info") { setMessage(text); setMessageKind(kind); }
   const inFlightRequests = useRef(new Map<string, Promise<unknown>>());
+
+  async function checkSystemHealth() {
+    const online = typeof navigator === "undefined" ? true : navigator.onLine;
+    if (!online) {
+      setSystemCheck({ network: "offline", app: "unavailable", vercel: "unavailable", detail: "This device reports no internet connection.", checkedAt: new Date().toISOString() });
+      return;
+    }
+    setSystemCheck(current => ({ ...current, network: "operational", app: "checking", vercel: "checking", detail: undefined }));
+    const timedFetch = async (url: string) => {
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+      try { return await fetch(url, { cache: "no-store", signal: controller.signal, headers: { accept: "application/json" } }); }
+      finally { window.clearTimeout(timer); }
+    };
+    const [appResult, vercelResult] = await Promise.allSettled([
+      timedFetch("/api/health"),
+      timedFetch("https://www.vercel-status.com/api/v2/status.json"),
+    ]);
+    let app: CheckState = "unavailable";
+    let vercel: CheckState = "unavailable";
+    let detail = "";
+    if (appResult.status === "fulfilled" && appResult.value.ok) {
+      try { const data = await appResult.value.json(); app = data?.ok === true ? "operational" : "issue"; }
+      catch { app = "issue"; }
+    } else if (appResult.status === "fulfilled") {
+      app = "issue"; detail = `Website health API returned HTTP ${appResult.value.status}.`;
+    } else {
+      detail = "The website health API did not respond. Check your connection or deployment.";
+    }
+    if (vercelResult.status === "fulfilled" && vercelResult.value.ok) {
+      try {
+        const payload = await vercelResult.value.json();
+        const indicator = payload?.status?.indicator;
+        vercel = indicator === "none" ? "operational" : indicator ? "issue" : "unavailable";
+        if (vercel === "issue") detail = [detail, `Vercel reports: ${payload?.status?.description || indicator}.`].filter(Boolean).join(" ");
+      } catch { vercel = "unavailable"; }
+    }
+    setSystemCheck({ network: "operational", app, vercel, detail: detail || undefined, checkedAt: new Date().toISOString() });
+  }
+
+  useEffect(() => {
+    void checkSystemHealth();
+    const interval = window.setInterval(() => void checkSystemHealth(), 60_000);
+    const onOnline = () => void checkSystemHealth();
+    const onOffline = () => setSystemCheck({ network: "offline", app: "unavailable", vercel: "unavailable", detail: "This device reports no internet connection.", checkedAt: new Date().toISOString() });
+    window.addEventListener("online", onOnline);
+    window.addEventListener("offline", onOffline);
+    return () => { window.clearInterval(interval); window.removeEventListener("online", onOnline); window.removeEventListener("offline", onOffline); };
+  }, []);
 
   // Dismiss transient feedback automatically after 10 seconds.
   useEffect(() => {
@@ -159,6 +211,14 @@ export default function Home() {
     <section className="content">
       <header className="topbar"><div><span className="eyebrow">CONTROL PANEL / OVERVIEW</span><h1>MCP Gateway</h1><small>{status.email || ""}</small></div><div className="runtime"><span className="pulse"/> VERCEL SERVERLESS</div></header>
       <div className="intro"><div><h2>One gateway. Multiple MCP connections.</h2><p>Configure a remote MCP endpoint and manage its discovered tools from one dashboard.</p></div><div className="status-pill"><i className={status.connected ? "online" : "offline"}/>{status.connected ? "Connected" : status.configured ? "Configured" : "Not configured"}</div></div>
+      <section className="panel system-health" aria-label="System health checks">
+        <div className="panel-head"><div><span className="eyebrow">BEFORE YOU CONNECT</span><h3>System availability</h3></div><button className="secondary health-refresh" onClick={() => void checkSystemHealth()}>Recheck status</button></div>
+        <div className="health-grid">
+          {([ ["Your internet", systemCheck.network], ["LocalBridge website / API", systemCheck.app], ["Vercel platform", systemCheck.vercel] ] as [string, CheckState][]).map(([label, value]) => <div className="health-item" key={label}><span className={`health-dot ${value}`}/><div><strong>{label}</strong><small>{value === "checking" ? "Checking…" : value === "operational" ? "Operational" : value === "offline" ? "Device reports offline" : value === "issue" ? "Degraded / error detected" : "Could not verify"}</small></div></div>)}
+        </div>
+        {systemCheck.detail && <p className="health-detail" role="status">{systemCheck.detail}</p>}
+        <p className="health-footnote">Checks run automatically every 60 seconds. Vercel status is read from its public status page; “Could not verify” means the status check itself was unreachable, not confirmed downtime.{systemCheck.checkedAt ? ` Last checked: ${new Date(systemCheck.checkedAt).toLocaleTimeString()}.` : ""}</p>
+      </section>
       <div className="grid">
         <section className="panel connection-panel"><div className="panel-head"><div><span className="eyebrow">CONNECTION SETTINGS</span><h3>Remote MCP endpoint</h3></div><span className="step">01</span></div>
           <label>Streamable HTTP endpoint URL</label><input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://your-server.example.com/mcp" type="url" />

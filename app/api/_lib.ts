@@ -1,6 +1,6 @@
 import { Db, MongoClient } from "mongodb";
 import { randomUUID } from "node:crypto";
-import { lookup } from "node:dns/promises";
+import { lookup, resolve4, resolve6 } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import { mkdir, appendFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -241,7 +241,13 @@ for (const [network, prefix] of [
 
 function isPublicAddress(address: string, family: number) {
   if (family === 4) return !blockedAddresses.check(address, "ipv4");
-  if (family === 6) return !blockedAddresses.check(address, "ipv6");
+  if (family === 6) {
+    // Treat IPv4-mapped IPv6 answers as IPv4. Some DNS providers/runtime
+    // combinations return mapped addresses for otherwise ordinary A records.
+    const mapped = address.toLowerCase().match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/);
+    if (mapped) return isPublicAddress(mapped[1], 4);
+    return !blockedAddresses.check(address, "ipv6");
+  }
   return false;
 }
 
@@ -262,9 +268,33 @@ export async function validatePublicEndpoint(value: unknown): Promise<boolean> {
   try {
     const hostname = new URL(value).hostname.replace(/^\[|\]$/g, "");
     const literalFamily = isIP(hostname);
-    const addresses = literalFamily
-      ? [{ address: hostname, family: literalFamily }]
-      : await lookup(hostname, { all: true, verbatim: true });
+    let addresses: Array<{ address: string; family: number }>;
+    if (literalFamily) {
+      addresses = [{ address: hostname, family: literalFamily }];
+    } else {
+      try {
+        addresses = await lookup(hostname, { all: true, verbatim: true });
+      } catch {
+        // Some serverless DNS environments fail getaddrinfo while direct
+        // A/AAAA queries still work. Fall back without weakening the policy:
+        // every answer from every available record family must be public.
+        const noRecords = (error: unknown) => {
+          const code = (error as NodeJS.ErrnoException | null)?.code;
+          if (code === "ENODATA" || code === "ENOTFOUND") return [] as string[];
+          throw error;
+        };
+        const [ipv4, ipv6] = await Promise.all([
+          resolve4(hostname).catch(noRecords),
+          resolve6(hostname).catch(noRecords),
+        ]);
+        addresses = [
+          ...ipv4.map(address => ({ address, family: 4 })),
+          ...ipv6.map(address => ({ address, family: 6 })),
+        ];
+      }
+    }
+    // Reject mixed public/private DNS answers too: every returned address must
+    // be globally routable, not merely one of them.
     return addresses.length > 0 && addresses.every(item => isPublicAddress(item.address, item.family));
   } catch { return false; }
 }
